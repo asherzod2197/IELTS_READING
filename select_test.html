@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select IELTS Test</title>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1uspg6kduSBAHXkdcEXtaiUpNCTmWNKM",
+            authDomain: "ieltsreading-31678.firebaseapp.com",
+            databaseURL: "https://ieltsreading-31678-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "ieltsreading-31678",
+            storageBucket: "ieltsreading-31678.firebasestorage.app",
+            messagingSenderId: "465133642389",
+            appId: "1:465133642389:web:1c5f82ccd339df3c22319c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        async function loadTests() {
+            const container = document.getElementById('tests-container');
+            container.innerHTML = '<div class="empty-state"><h2>⏳ Yuklanmoqda...</h2></div>';
+
+            try {
+                const snap = await get(ref(db, 'ielts_tests'));
+                const tests = snap.exists() ? snap.val() : {};
+
+                if (Object.keys(tests).length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <h2>🔭 Hozircha testlar yo'q</h2>
+                            <p>Admin panelda birinchi testni yarating</p>
+                            <a href="index.html" class="btn">Admin sifatida kirish</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let testsHTML = '<div class="tests-grid">';
+
+                Object.entries(tests).forEach(([testId, testData]) => {
+                    const parts = Object.keys(testData.passages).sort();
+
+                    testsHTML += `
+                        <div class="test-card" onclick="selectTest('${testId}')">
+                            <h2>${testId}</h2>
+                            <div class="test-parts">
+                    `;
+
+                    parts.forEach(partNum => {
+                        const passage = testData.passages[partNum];
+                        const qCount = passage.questionRange.end - passage.questionRange.start + 1;
+
+                        testsHTML += `
+                            <div class="test-part">
+                                <div class="test-part-title">Part ${partNum}: ${passage.title}</div>
+                                <div class="test-part-info">
+                                    Questions ${passage.questionRange.start}-${passage.questionRange.end} (${qCount} savol)
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    testsHTML += `</div></div>`;
+                });
+
+                testsHTML += '</div>';
+                container.innerHTML = testsHTML;
+
+            } catch (err) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h2>❌ Xatolik yuz berdi</h2>
+                        <p>${err.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        window.selectTest = function(testId) {
+            sessionStorage.setItem('selected_test', testId);
+            window.location.href = 'test.html';
+        };
+
+        // URL da ?test= parametr bo'lsa, to'g'ridan-to'g'ri o'sha testni och
+        const urlParams = new URLSearchParams(window.location.search);
+        const directTest = urlParams.get('test');
+        if (directTest) {
+            sessionStorage.setItem('selected_test', directTest);
+            window.location.href = 'test.html';
+        } else {
+            loadTests();
+        }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .tests-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .test-card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 3px solid transparent;
+        }
+
+        .test-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+            border-color: #667eea;
+        }
+
+        .test-card h2 {
+            font-size: 22px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .test-parts {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .test-part {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .test-part-title {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .test-part-info {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .empty-state {
+            background: white;
+            border-radius: 20px;
+            padding: 60px 40px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .empty-state h2 {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .empty-state p {
+            color: #666;
+            font-size: 16px;
+            margin-bottom: 25px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: white;
+            text-decoration: none;
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .back-link:hover {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎓 IELTS Reading Tests</h1>
+            <p>Testni tanlang va boshlang</p>
+        </div>
+
+        <div id="tests-container"></div>
+
+        <div style="text-align: center; margin-top: 30px;">
+            <a href="index.html" class="back-link">← Bosh sahifaga qaytish</a>
+        </div>
+    </div>
+
+</body>
+</html>

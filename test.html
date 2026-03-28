@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IELTS Reading Practice</title>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1uspg6kduSBAHXkdcEXtaiUpNCTmWNKM",
+            authDomain: "ieltsreading-31678.firebaseapp.com",
+            databaseURL: "https://ieltsreading-31678-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "ieltsreading-31678",
+            storageBucket: "ieltsreading-31678.firebasestorage.app",
+            messagingSenderId: "465133642389",
+            appId: "1:465133642389:web:1c5f82ccd339df3c22319c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // loadTest chaqirilishidan oldin Firebase tayyor bo'lishi uchun
+        // DOMContentLoaded kutamiz va fbGetTests ni global qilamiz
+        window.fbGetTests = async () => {
+            const snap = await get(ref(db, 'ielts_tests'));
+            return snap.exists() ? snap.val() : {};
+        };
+
+        // DOM tayyor bo'lgach loadTest ni chaqiramiz
+        window.addEventListener('DOMContentLoaded', () => {
+            if (typeof window.loadTest === 'function') {
+                window.loadTest();
+            }
+        });
+    </script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --bg-color: #ffffff;
+    --text-color: #333333;
+    --header-bg: #ffffff;
+    --border-color: #e0e0e0;
+    --panel-bg: #ffffff;
+    --input-bg: #ffffff;
+    --input-border: #bfbfbf;
+    --input-focus: #3581d8;
+    --correct-color: #28a745;
+    --incorrect-color: #dc3545;
+    --modal-bg: #ffffff;
+    --part-header-bg: #f1f2ec;
+    --timer-bg: #f0f0f0;
+    --shadow-color: rgba(0,0,0,0.1);
+    --highlight-yellow: #ffff00;
+}
+
+[data-theme="dark"] {
+    --bg-color: #1a1a1a;
+    --text-color: #e0e0e0;
+    --header-bg: #2d2d2d;
+    --border-color: #444444;
+    --panel-bg: #2d2d2d;
+    --input-bg: #3a3a3a;
+    --input-border: #555555;
+    --modal-bg: #2d2d2d;
+    --part-header-bg: #3a3a3a;
+    --timer-bg: #444444;
+    --shadow-color: rgba(0,0,0,0.3);
+    --highlight-yellow: #ffeb3b;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    line-height: 1.4;
+    font-size: 16px;
+}
+
+.header {
+    background-color: var(--header-bg);
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    height: 60px;
+}
+
+.header-left, .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.ielts-logo {
+    font-size: 24px;
+    font-weight: 700;
+    color: #e31e24;
+}
+
+.telegram-link {
+    text-decoration: none;
+    color: #1e88e5;
+    font-weight: bold;
+}
+
+.timer-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text-color);
+}
+
+.timer-display {
+    font-weight: 600;
+    min-width: 60px;
+}
+
+.timer-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.timer-btn, .dark-mode-btn {
+    background: var(--timer-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.timer-btn svg, .dark-mode-btn svg {
+    width: 18px;
+    height: 18px;
+    fill: var(--text-color);
+}
+
+.main-container {
+    margin-top: 60px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 60px);
+}
+
+.panels-container {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+.passage-panel, .questions-panel {
+    flex: 1;
+    padding: 20px 20px 100px;
+    overflow-y: auto;
+    background-color: var(--panel-bg);
+}
+
+.questions-panel {
+    border-left: 1px solid var(--border-color);
+}
+
+.resizer {
+    width: 10px;
+    cursor: col-resize;
+    background-color: var(--border-color);
+    flex-shrink: 0;
+}
+
+.part-header {
+    background-color: var(--part-header-bg);
+    padding: 15px 20px;
+    border: 1px solid var(--border-color);
+    margin: 10px 20px;
+    border-radius: 5px;
+}
+
+.reading-passage h4 {
+    font-size: 20px;
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+.reading-passage p {
+    margin-bottom: 1.2em;
+    position: relative;
+}
+
+.answer-highlight {
+    background-color: var(--highlight-yellow);
+    padding: 2px;
+    position: relative;
+    color: #000;
+}
+
+.answer-badge {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    background: #3581d8;
+    color: white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.question-group {
+    margin-bottom: 25px;
+}
+
+.question-instructions {
+    padding: 20px 0;
+    margin-bottom: -8px;
+}
+
+.question-instructions p {
+    margin-bottom: 10px;
+    line-height: 1.2;
+}
+
+.question-instructions strong {
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.question {
+    margin-bottom: 0.2em;
+}
+
+.question-prompt {
+    margin-bottom: 8px;
+}
+
+.question-prompt p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.question-prompt strong {
+    margin-right: 8px;
+}
+
+.answer-input {
+    border: 1px solid var(--input-border);
+    border-radius: 4px;
+    background-color: var(--input-bg);
+    padding: 4px 8px;
+    font-size: 14px;
+    font-weight: 600;
+    height: 26px;
+    min-width: 150px;
+    color: var(--text-color);
+    flex-shrink: 0;
+}
+
+.answer-input:focus {
+    border-color: var(--input-focus);
+    outline: none;
+}
+
+.inline-input {
+    display: inline-block;
+    min-width: 140px;
+    height: 24px;
+    padding: 2px 8px;
+    font-size: 14px;
+    vertical-align: middle;
+    flex-shrink: unset;
+}
+
+.answer-input.correct {
+    border-color: var(--correct-color);
+    background-color: rgba(40, 167, 69, 0.1);
+}
+
+.answer-input.incorrect {
+    border-color: var(--incorrect-color);
+    background-color: rgba(220, 53, 69, 0.1);
+}
+
+.correct-answer-display {
+    margin-left: 10px;
+    color: var(--correct-color);
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.tf-option {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    margin-bottom: 5px;
+    cursor: pointer;
+}
+
+.tf-option:hover {
+    background-color: var(--part-header-bg);
+}
+
+.tf-option input[type="radio"],
+.tf-option input[type="checkbox"] {
+    margin-right: 10px;
+}
+
+.tf-option.correct {
+    background-color: rgba(40, 167, 69, 0.2);
+    border-color: var(--correct-color);
+}
+
+.tf-option.incorrect {
+    background-color: rgba(220, 53, 69, 0.2);
+    border-color: var(--incorrect-color);
+}
+
+.multiple-choice-option {
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.multiple-choice-option:hover {
+    background-color: var(--part-header-bg);
+    border-color: var(--input-focus);
+}
+
+.multiple-choice-option input[type="checkbox"],
+.multiple-choice-option input[type="radio"] {
+    margin-right: 10px;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+.multiple-choice-option.correct {
+    background-color: rgba(40, 167, 69, 0.2);
+    border-color: var(--correct-color);
+}
+
+.multiple-choice-option.incorrect {
+    background-color: rgba(220, 53, 69, 0.2);
+    border-color: var(--incorrect-color);
+}
+
+.nav-arrows {
+    position: fixed;
+    bottom: 100px;
+    right: 20px;
+    display: flex;
+    gap: 6px;
+    z-index: 101;
+}
+
+.nav-arrow {
+    width: 48px;
+    height: 48px;
+    border: none;
+    cursor: pointer;
+    color: #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 6px var(--shadow-color);
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.nav-arrow.prev { background-color: #4b5563; }
+.nav-arrow.next { background-color: #000000; }
+
+.nav-row {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--header-bg);
+    padding: 0;
+    display: flex;
+    align-items: center;
+    height: 80px;
+    z-index: 100;
+    border-top: 1px solid var(--border-color);
+}
+
+.footer__questionWrapper___1tZ46 {
+    display: flex;
+    align-items: center;
+    margin-right: 20px;
+}
+
+.footer__questionNo___3WNct {
+    background: none;
+    border: none;
+    padding: 10px 15px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-color);
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.footer__questionNo___3WNct:hover {
+    background-color: var(--part-header-bg);
+}
+
+.footer__questionWrapper___1tZ46.selected .footer__questionNo___3WNct {
+    background-color: var(--part-header-bg);
+}
+
+.footer__deliverButton___3FM07 {
+    margin-left: auto;
+    margin-right: 20px;
+    background-color: var(--part-header-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    padding: 10px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(17, 24, 39, 0.6);
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-overlay.hidden {
+    display: none;
+}
+
+.modal-content {
+    background: var(--modal-bg);
+    border-radius: 16px;
+    width: 92%;
+    max-width: 780px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.25);
+}
+
+.modal-header {
+    padding: 24px 24px 16px;
+    flex-shrink: 0;
+}
+
+.modal-body {
+    padding: 8px 24px 24px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.modal-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    background: none;
+    border: none;
+    font-size: 28px;
+    cursor: pointer;
+    color: var(--text-color);
+    line-height: 1;
+}
+
+.results-summary {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    padding: 20px 24px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 12px;
+    margin-bottom: 4px;
+}
+
+#results-details {
+    margin-top: 16px;
+    padding-bottom: 8px;
+}
+
+.results-summary p {
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.results-summary p span {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.result-row {
+    display: grid;
+    grid-template-columns: 60px 1fr 1fr 110px;
+    gap: 12px;
+    padding: 14px 16px;
+    font-size: 15px;
+    align-items: center;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    border-left: 4px solid transparent;
+}
+
+.result-row:last-child {
+    margin-bottom: 0;
+}
+
+.result-row.correct {
+    background-color: rgba(40, 167, 69, 0.1);
+    border-left-color: var(--correct-color);
+}
+
+.result-row.incorrect {
+    background-color: rgba(220, 53, 69, 0.1);
+    border-left-color: var(--incorrect-color);
+}
+
+.result-row.partial {
+    background-color: rgba(255, 193, 7, 0.1);
+    border-left-color: #ffc107;
+}
+
+.result-row.partial .status-badge {
+    background: #ffc107;
+    color: #333;
+}
+
+.result-row .q-num {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text-color);
+}
+
+.result-row .user-ans {
+    color: var(--text-color);
+    background: var(--input-bg);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    text-align: center;
+    font-size: 14px;
+}
+
+.result-row .correct-ans {
+    color: var(--correct-color);
+    font-weight: 700;
+    background: rgba(40, 167, 69, 0.1);
+    border: 1px solid rgba(40, 167, 69, 0.4);
+    padding: 6px 10px;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 14px;
+}
+
+.result-row .status-badge {
+    text-align: center;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.result-row.correct .status-badge {
+    background: var(--correct-color);
+    color: white;
+}
+
+.result-row.incorrect .status-badge {
+    background: var(--incorrect-color);
+    color: white;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #999;
+}
+
+.empty-state h2 {
+    margin-bottom: 15px;
+}
+
+.empty-state a {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 12px 24px;
+    background: #667eea;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+}
+
+/* ===== HIGHLIGHT & NOTE ===== */
+#selection-popup {
+    position: fixed;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18);
+    padding: 6px 8px;
+    display: flex;
+    gap: 6px;
+    z-index: 3000;
+    display: none;
+    border: 1px solid #e0e0e0;
+}
+
+[data-theme="dark"] #selection-popup {
+    background: #2d2d2d;
+    border-color: #444;
+}
+
+.popup-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.15s;
+}
+
+.popup-btn.highlight-btn {
+    background: #fff9c4;
+    color: #7a6500;
+}
+.popup-btn.highlight-btn:hover { background: #ffe500; }
+
+.popup-btn.note-btn {
+    background: #e6f9ec;
+    color: #1a7a3c;
+}
+.popup-btn.note-btn:hover { background: #b2f0c8; }
+
+.popup-btn.remove-btn {
+    background: #fde8e8;
+    color: #c0392b;
+}
+.popup-btn.remove-btn:hover { background: #f5b7b1; }
+
+mark.hl-yellow {
+    background: #ffe066;
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+    cursor: pointer;
+}
+
+mark.hl-note {
+    background: #b2f0c8;
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+    cursor: pointer;
+    position: relative;
+}
+
+.note-badge {
+    display: inline-block;
+    background: #1a7a3c;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 4px;
+    padding: 2px 6px;
+    margin-right: 4px;
+    cursor: pointer;
+    vertical-align: middle;
+    white-space: nowrap;
+    line-height: 1.6;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+}
+
+.note-tooltip {
+    position: fixed;
+    background: #1a7a3c;
+    color: white;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    max-width: 260px;
+    z-index: 4000;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    pointer-events: none;
+    display: none;
+    line-height: 1.5;
+}
+
+[data-theme="dark"] mark.hl-yellow { background: #b8860b; }
+[data-theme="dark"] mark.hl-note { background: #145a32; }
+[data-theme="dark"] .note-badge { background: #27ae60; }
+
+.hidden { display: none !important; }
+
+.summary-text {
+    background: var(--panel-bg);
+    padding: 16px 20px;
+    border-left: 3px solid #667eea;
+    border-radius: 4px;
+    font-size: 15px;
+    line-height: 2;
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.summary-text .blank {
+    display: inline-block;
+    position: relative;
+    font-weight: 700;
+    color: #667eea;
+    white-space: nowrap;
+}
+
+.summary-text .blank input.blank-input {
+    border: none;
+    border-bottom: 2px solid var(--input-border);
+    background: var(--input-bg);
+    outline: none;
+    width: 120px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-color);
+    padding: 2px 8px;
+    margin-left: 3px;
+}
+
+.summary-text .blank input.blank-input:focus {
+    border-bottom-color: var(--input-focus);
+    background: rgba(53, 129, 216, 0.05);
+}
+
+.table-container table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+}
+
+.table-container th,
+.table-container td {
+    border: 1px solid var(--border-color);
+    padding: 12px;
+    text-align: left;
+}
+
+.table-container th {
+    background: var(--part-header-bg);
+    font-weight: 700;
+}
+
+.table-container .blank {
+    display: inline-block;
+    font-weight: 700;
+    color: #667eea;
+    white-space: nowrap;
+}
+
+.table-container .blank input.blank-input {
+    border: none;
+    border-bottom: 2px solid var(--input-border);
+    background: var(--input-bg);
+    outline: none;
+    width: 120px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-color);
+    padding: 2px 8px;
+    margin-left: 3px;
+}
+
+.table-container .blank input.blank-input:focus {
+    border-bottom-color: var(--input-focus);
+    background: rgba(53, 129, 216, 0.05);
+}
+
+body::after {
+    content: "@back_page";
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) rotate(-20deg);
+    font-size: 72px;
+    font-weight: 800;
+    color: var(--text-color);
+    opacity: 0.04;
+    pointer-events: none;
+    z-index: 0;
+}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="header">
+    <div class="header-left">
+        <div class="ielts-logo">IELTS</div>
+        <a href="https://t.me/ataxanovv_sh" target="_blank" class="telegram-link">@ATAXANOV</a>
+    </div>
+    <div class="header-right">
+        <div class="timer-container">
+            <span class="timer-display">60:00</span>
+            <div class="timer-controls">
+                <button class="timer-btn" id="timer-toggle">
+                    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <button class="timer-btn" id="timer-reset">
+                    <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+                </button>
+            </div>
+            <button class="dark-mode-btn" id="dark-toggle">
+                <svg viewBox="0 0 24 24"><path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="main-container">
+    <div id="passage-header-container"></div>
+    <div class="panels-container">
+        <div class="passage-panel" id="passage-panel">
+            <div class="empty-state">
+                <h2>📄 No Test Available</h2>
+                <p>Please create a test in the Admin Panel first.</p>
+                <a href="index.html">← Back to Home</a>
+            </div>
+        </div>
+        <div class="resizer"></div>
+        <div class="questions-panel" id="questions-panel"></div>
+    </div>
+</div>
+
+<div class="nav-arrows">
+    <button class="nav-arrow prev" id="prevBtn">‹</button>
+    <button class="nav-arrow next" id="nextBtn">›</button>
+</div>
+
+<nav class="nav-row" id="bottom-nav"></nav>
+
+<!-- Highlight & Note Popup -->
+<div id="selection-popup">
+    <button class="popup-btn highlight-btn" id="btn-highlight">🖊 Highlight</button>
+    <button class="popup-btn note-btn" id="btn-note">📝 Note</button>
+    <button class="popup-btn remove-btn" id="btn-remove" style="display:none">✕ Remove</button>
+</div>
+<div class="note-tooltip" id="note-tooltip"></div>
+
+<div id="results-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <button class="modal-close-btn" id="closeModal">&times;</button>
+        <div class="modal-header">
+            <h2 style="margin-bottom: 14px; font-size: 22px; font-weight: 700; text-align: center;">Results</h2>
+            <div class="results-summary">
+                <p>Score: <span id="results-score"></span></p>
+                <p>IELTS Band: <span id="results-band"></span></p>
+            </div>
+        </div>
+        <div class="modal-body">
+            <div id="results-details"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentTest = null;
+let currentPart = 1;
+let currentQuestionNum = 1;
+let allQuestions = [];
+let userAnswers = {};
+let timeInSeconds = 3600;
+let timerInterval = null;
+let timerRunning = false;
+
+window.loadTest = async function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlTest = urlParams.get('test');
+    const urlPart = urlParams.get('part');
+
+    // URL da ?test= bo'lsa, sessionStorage ga saqlab, URL ni tozalaymiz
+    if (urlTest) {
+        sessionStorage.setItem('selected_test', urlTest);
+        if (urlPart) {
+            sessionStorage.setItem('selected_part', urlPart);
+        }
+        // URL ni tozalaymiz (back button muammosini hal qilish uchun)
+        window.history.replaceState({}, '', 'test.html');
+    }
+
+    const selectedTestId = sessionStorage.getItem('selected_test');
+    
+    if (!selectedTestId) {
+        window.location.href = 'select_test.html';
+        return;
+    }
+    
+    const tests = await window.fbGetTests();
+    currentTest = tests[selectedTestId];
+    
+    if (!currentTest || !currentTest.passages) {
+        document.getElementById('passage-panel').innerHTML = `
+            <div class="empty-state">
+                <h2>📄 Test not found</h2>
+                <p>The selected test is not available.</p>
+                <a href="select_test.html">← Back to Test Selection</a>
+            </div>
+        `;
+        return;
+    }
+    
+    buildQuestionList();
+    renderTest();
+    startTimer();
+}
+
+function buildQuestionList() {
+    allQuestions = [];
+    Object.keys(currentTest.passages).sort().forEach(partNum => {
+        const passage = currentTest.passages[partNum];
+        const qRange = passage.questionRange;
+        for (let i = qRange.start; i <= qRange.end; i++) {
+            allQuestions.push(i);
+        }
+    });
+    if (allQuestions.length > 0) {
+        currentQuestionNum = allQuestions[0];
+    }
+}
+
+function renderTest() {
+    const parts = Object.keys(currentTest.passages).sort();
+    if (parts.length === 0) return;
+    
+    // URL orqali kelgan part bo'lsa, o'sha partdan boshlash
+    const selectedPart = sessionStorage.getItem('selected_part');
+    sessionStorage.removeItem('selected_part'); // bir marta ishlatiladi
+    
+    if (selectedPart && currentTest.passages[selectedPart]) {
+        currentPart = parseInt(selectedPart);
+    } else {
+        currentPart = parseInt(parts[0]);
+    }
+    
+    renderPart(currentPart);
+    renderBottomNav();
+}
+
+function renderPart(partNum) {
+    const passage = currentTest.passages[partNum];
+    if (!passage) return;
+    
+    console.log('Rendering part', partNum);
+    console.log('Passage questions:', passage.questions);
+    console.log('Question groups:', passage.questionGroups);
+    
+    const qRange = passage.questionRange;
+    document.getElementById('passage-header-container').innerHTML = `
+        <div class="part-header">
+            <p><strong>Part ${partNum}</strong></p>
+            <p>Read the text and answer questions ${qRange.start}-${qRange.end}.</p>
+        </div>
+    `;
+    
+    document.getElementById('passage-panel').innerHTML = `
+        <div class="reading-passage">
+            <h4>${passage.title}</h4>
+            ${passage.text}
+        </div>
+    `;
+    
+    // Render questions by groups
+    let questionsHTML = '';
+    
+    if (passage.questionGroups && passage.questionGroups.length > 0) {
+        passage.questionGroups.forEach((group, groupIdx) => {
+            console.log(`Group ${groupIdx}: start=${group.start}, end=${group.end}`);
+            questionsHTML += '<div class="question-group">';
+            
+            // Detect group type from instructions - check for YES/NO/NOT GIVEN pattern
+            const instrText = Array.isArray(group.instructions) ? group.instructions.join(' ') : (group.instructions || '');
+            const groupIsYesNo = /yes\s*\/\s*no|yes\s+no|yes.*no.*not given|write\s+yes|answer\s+yes/i.test(instrText);
+            
+            // Render instruction for this group
+            if (group.instructions) {
+                questionsHTML += `<div class="question-instructions">`;
+                
+                group.instructions.forEach(line => {
+                    // Check if line contains a div (like centered text)
+                    if (line.includes('<div')) {
+                        // Don't wrap divs in p tags
+                        questionsHTML += line;
+                    } else {
+                        // Wrap regular text in p tags
+                        questionsHTML += `<p>${line}</p>`;
+                    }
+                });
+                
+                questionsHTML += `</div>`;
+            }
+            
+            // Render questions for this group (from group.start to group.end)
+            for (let i = group.start; i <= group.end; i++) {
+                const qNum = i.toString();
+                const qData = passage.questions[qNum];
+                if (qData) {
+                    console.log(`Rendering question ${qNum}, type: ${qData.type}`);
+                    questionsHTML += renderQuestion(qNum, qData, groupIsYesNo);
+                } else {
+                    console.warn(`Question ${qNum} not found in passage.questions!`);
+                }
+            }
+            
+            questionsHTML += '</div>';
+        });
+    } else {
+        // Fallback for old format
+        Object.entries(passage.questions).forEach(([qNum, qData]) => {
+            questionsHTML += renderQuestion(qNum, qData);
+        });
+    }
+    
+    document.getElementById('questions-panel').innerHTML = questionsHTML;
+    
+    document.querySelectorAll('.answer-input, input[type="radio"], input[type="checkbox"]').forEach(input => {
+        input.addEventListener('change', saveAnswer);
+        input.addEventListener('input', saveAnswer);
+    });
+}
+
+function renderQuestion(qNum, qData, groupIsYesNo = false) {
+    let html = '';
+    // Remove trailing | characters left from admin format
+    const cleanText = (qData.text || '').replace(/\s*\|\s*$/g, '').trim();
+    // Fix truefalse vs yesno: if group instructions say YES/NO, override type
+    let qType = qData.type;
+    if (qType === 'truefalse' && groupIsYesNo) qType = 'yesno';
+    
+    if (qType === 'select' || qType === 'paragraph') {
+        html = `
+            <div class="question" data-q="${qNum}">
+                <strong>${qNum}</strong>
+                <span style="flex: 1;">${cleanText}</span>
+                <select class="answer-input" data-q="${qNum}">
+                    <option value="">Select answer</option>
+                    ${['A','B','C','D','E','F','G','H','I','J'].map(o => `<option value="${o}">${o}</option>`).join('')}
+                </select>
+            </div>
+        `;
+    } else if (qType === 'text') {
+        // Replace dots or dashes with inline input; otherwise put input at end
+        const hasBlanks = /\.{3,}|_{3,}|-{3,}/.test(cleanText);
+        const inlineText = hasBlanks
+            ? cleanText.replace(/\.{3,}|_{3,}|-{3,}/g, `<input type="text" class="answer-input inline-input" data-q="${qNum}" placeholder="Answer">`)
+            : cleanText + ` <input type="text" class="answer-input inline-input" data-q="${qNum}" placeholder="Answer">`;
+        html = `
+            <div class="question" data-q="${qNum}" style="display: block; margin-bottom: 10px;">
+                <p style="line-height: 2.2;"><strong>${qNum}</strong> ${inlineText}</p>
+            </div>
+        `;
+    } else if (qType === 'truefalse' || qType === 'yesno') {
+        const options = qType === 'truefalse' ? ['TRUE', 'FALSE', 'NOT GIVEN'] : ['YES', 'NO', 'NOT GIVEN'];
+        html = `
+            <div class="question" data-q="${qNum}" style="display: block;">
+                <div class="question-prompt" style="margin-bottom: 8px;">
+                    <p><strong>${qNum}</strong> ${cleanText}</p>
+                </div>
+                ${options.map(opt => `
+                    <label class="tf-option">
+                        <input type="radio" name="q${qNum}" value="${opt}" data-q="${qNum}">
+                        ${opt}
+                    </label>
+                `).join('')}
+            </div>
+        `;
+    } else if (qType === 'multiple') {
+        const options = qData.options || ['A', 'B', 'C', 'D', 'E'];
+        html = `
+            <div class="question" data-q="${qNum}" style="display: block;">
+                <div class="question-prompt" style="margin-bottom: 12px;">
+                    <p><strong>${qNum}</strong> ${cleanText}</p>
+                </div>
+                ${options.map((opt, idx) => {
+                    const val = typeof opt === 'object' ? opt.value : opt;
+                    const rawLabel = typeof opt === 'object' ? opt.label : opt;
+                    const label = /^[A-E]\s/.test(rawLabel) ? rawLabel : String.fromCharCode(65 + idx) + '  ' + rawLabel;
+                    return `
+                    <label class="multiple-choice-option">
+                        <input type="checkbox" class="multiple-checkbox" name="q${qNum}" value="${val}" data-q="${qNum}">
+                        ${label}
+                    </label>`;
+                }).join('')}
+            </div>
+        `;
+    } else if (qType === 'single_choice') {
+        const options = qData.options || ['A', 'B', 'C', 'D', 'E'];
+        html = `
+            <div class="question" data-q="${qNum}" style="display: block;">
+                <div class="question-prompt" style="margin-bottom: 12px;">
+                    <p><strong>${qNum}</strong> ${cleanText}</p>
+                </div>
+                ${options.map((opt, idx) => {
+                    const val = typeof opt === 'object' ? opt.value : opt;
+                    const rawLabel = typeof opt === 'object' ? opt.label : opt;
+                    const label = /^[A-E]\s/.test(rawLabel) ? rawLabel : String.fromCharCode(65 + idx) + '  ' + rawLabel;
+                    return `
+                    <label class="multiple-choice-option">
+                        <input type="radio" name="q${qNum}" value="${val}" data-q="${qNum}">
+                        ${label}
+                    </label>`;
+                }).join('')}
+            </div>
+        `;
+    } else if (qType === 'multiple_shared') {
+        if (qData.isFirst === false) {
+            return '';
+        }
+        const options = qData.options || ['A', 'B', 'C', 'D', 'E'];
+        const start = parseInt(qNum);
+        const end = qData.rangeEnd || start;
+        const maxSelections = end - start + 1; // e.g., 11-12 = 2, 11-13 = 3
+        html = `
+            <div class="question" data-q="${qNum}" style="display: block;">
+                <div class="question-prompt" style="margin-bottom: 12px;">
+                    <p>${cleanText}</p>
+                </div>
+                ${options.map((opt, idx) => {
+                    const val = typeof opt === 'object' ? opt.value : opt;
+                    const rawLabel = typeof opt === 'object' ? opt.label : opt;
+                    const label = /^[A-E]\s/.test(rawLabel) ? rawLabel : String.fromCharCode(65 + idx) + ' ' + rawLabel;
+                    return `
+                    <label class="multiple-choice-option">
+                        <input type="checkbox" class="multiple-checkbox-shared" name="q${start}-${end}" value="${val}" data-q="${start}" data-q-start="${start}" data-q-end="${end}" data-max-selections="${maxSelections}">
+                        ${label}
+                    </label>`;
+                }).join('')}
+            </div>
+        `;
+    } else if (qType === 'heading') {
+        html = `
+            <div class="question" data-q="${qNum}">
+                <strong>${qNum}</strong>
+                <span style="flex: 1;">${cleanText}</span>
+                <select class="answer-input" data-q="${qNum}">
+                    <option value="">Select heading</option>
+                    ${['i','ii','iii','iv','v','vi','vii','viii','ix','x'].map(o => `<option value="${o}">${o}</option>`).join('')}
+                </select>
+            </div>
+        `;
+    } else if (qType === 'gaps') {
+        if (qData.isFirst === false) {
+            return '';
+        }
+        let textHtml = qData.text;
+        // Convert newlines to <br> tags
+        textHtml = textHtml.replace(/\n/g, '<br>');
+        // Replace blanks with input fields
+        textHtml = textHtml.replace(/__(\d+)__/g, (match, num) => {
+            return `<span class="blank" data-q="${num}"><strong>${num}</strong> <input type="text" class="blank-input answer-input" data-q="${num}" maxlength="30" /></span>`;
+        });
+        html = `
+            <div class="question" data-q="${qNum}" style="display: block;">
+                <div class="summary-text">
+                    ${textHtml}
+                </div>
+            </div>
+        `;
+    }
+    
+    return html;
+}
+
+function saveAnswer(e) {
+    const qNum = e.target.dataset.q;
+    
+    if (e.target.classList.contains('multiple-checkbox-shared')) {
+        // Check selection limit
+        const start = parseInt(e.target.dataset.qStart);
+        const end = parseInt(e.target.dataset.qEnd);
+        const maxSelections = parseInt(e.target.dataset.maxSelections);
+        const checkboxes = document.querySelectorAll(`input.multiple-checkbox-shared[data-q-start="${start}"][data-q-end="${end}"]`);
+        const checked = Array.from(checkboxes).filter(cb => cb.checked);
+        
+        // If exceeded limit, uncheck the last one
+        if (checked.length > maxSelections) {
+            e.target.checked = false;
+            return;
+        }
+        
+        // Save answer for all questions in range
+        const values = checked.map(cb => cb.value);
+        const joined = values.join(', ');
+        for (let i = start; i <= end; i++) {
+            userAnswers[i] = joined;
+        }
+    } else if (e.target.classList.contains('multiple-checkbox')) {
+        const checkboxes = document.querySelectorAll(`input[data-q="${qNum}"][type="checkbox"]:checked`);
+        const values = Array.from(checkboxes).map(cb => cb.value);
+        userAnswers[qNum] = values.join(', ');
+    } else {
+        userAnswers[qNum] = e.target.value;
+    }
+    
+    updateBottomNav();
+}
+
+function renderBottomNav() {
+    const parts = Object.keys(currentTest.passages).sort();
+    let navHTML = '';
+    
+    parts.forEach(partNum => {
+        const passage = currentTest.passages[partNum];
+        const qRange = passage.questionRange;
+        const totalQuestions = qRange.end - qRange.start + 1;
+        
+        navHTML += `
+            <div class="footer__questionWrapper___1tZ46 ${partNum == currentPart ? 'selected' : ''}" data-part="${partNum}">
+                <button class="footer__questionNo___3WNct" onclick="switchPart(${partNum})">
+                    Part ${partNum}  <span class="attemptedCount">0 of ${totalQuestions}</span>
+                </button>
+            </div>
+        `;
+    });
+    
+    navHTML += `<button class="footer__deliverButton___3FM07" onclick="checkAnswers()">✓ Check Answers</button>`;
+    document.getElementById('bottom-nav').innerHTML = navHTML;
+    updateBottomNav();
+}
+
+function switchPart(partNum) {
+    currentPart = partNum;
+    renderPart(partNum);
+    document.querySelectorAll('.footer__questionWrapper___1tZ46').forEach(w => {
+        w.classList.toggle('selected', w.dataset.part == partNum);
+    });
+    updateBottomNav();
+    // Check qilingan bo'lsa, belgilarni qayta ko'rsatamiz
+    if (window._markDOM) window._markDOM();
+}
+
+function goToQuestion(qNum) {
+    currentQuestionNum = qNum;
+    
+    const qPartNum = Object.keys(currentTest.passages).find(partNum => {
+        const qRange = currentTest.passages[partNum].questionRange;
+        return qNum >= qRange.start && qNum <= qRange.end;
+    });
+    
+    if (qPartNum && qPartNum != currentPart) {
+        switchPart(parseInt(qPartNum));
+    }
+    
+    const questionEl = document.querySelector(`[data-q="${qNum}"]`);
+    if (questionEl) {
+        questionEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const input = questionEl.querySelector('.answer-input, input[type="radio"]');
+        if (input && input.focus) {
+            setTimeout(() => input.focus(), 300);
+        }
+    }
+}
+
+function updateBottomNav() {
+    Object.keys(currentTest.passages).forEach(partNum => {
+        const passage = currentTest.passages[partNum];
+        const qRange = passage.questionRange;
+        let answered = 0;
+        
+        for (let i = qRange.start; i <= qRange.end; i++) {
+            if (userAnswers[i] && userAnswers[i].trim() !== '') answered++;
+        }
+        
+        const wrapper = document.querySelector(`.footer__questionWrapper___1tZ46[data-part="${partNum}"]`);
+        if (wrapper) {
+            const countSpan = wrapper.querySelector('.attemptedCount');
+            if (countSpan) {
+                const total = qRange.end - qRange.start + 1;
+                countSpan.textContent = `${answered} of ${total}`;
+            }
+        }
+    });
+}
+
+function checkAnswers() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerRunning = false;
+    }
+
+    function expandVariants(answer) {
+        const v = [];
+        const m = answer.match(/^(.+?)\((.+?)\)(.*)$/);
+        if (m) { v.push((m[1]+m[3]).trim()); v.push((m[1]+m[2]+m[3]).trim()); }
+        if (answer.includes('/')) v.push(...answer.split('/').map(p=>p.trim()));
+        if (v.length === 0) v.push(answer);
+        return v;
+    }
+
+    // Barcha partlardan savollarni yig'amiz — TO'G'RI usul
+    const allQ = {};
+    Object.values(currentTest.passages).forEach(passage => {
+        // passage.questions - to'g'ridan-to'g'ri savollar
+        if (passage.questions) {
+            Object.assign(allQ, passage.questions);
+        }
+        // questionGroups ichidagi savollar
+        if (passage.questionGroups) {
+            passage.questionGroups.forEach(g => {
+                if (g.questions) Object.assign(allQ, g.questions);
+            });
+        }
+    });
+
+    let score = 0, total = 0;
+    const resultsDetails = document.getElementById('results-details');
+    resultsDetails.innerHTML = '';
+
+    // Barcha savollarni tekshiramiz (DOM ga tegmasdan — faqat score va results)
+    const resultMap = {}; // qNum -> {isCorrect, correctAnsRaw, correctAnsExpanded, userAns, qData}
+
+    Object.entries(allQ)
+        .sort((a,b) => parseInt(a[0]) - parseInt(b[0]))
+        .forEach(([qNum, qData]) => {
+            // multiple_shared da isFirst:false bo'lganlarni o'tkazib yubor (ular bitta qatorda ko'rsatiladi)
+            if (qData.isFirst === false && qData.type === 'multiple_shared') return;
+
+            const userAns = (userAnswers[qNum] || '').trim().toLowerCase();
+            const correctAnsRaw = Array.isArray(qData.answer) ? qData.answer : [qData.answer];
+            // gaps isFirst:false bo'lsa answer bo'sh bo'lishi mumkin, o'tkazib yubor
+            if (qData.isFirst === false && (!qData.answer || qData.answer === '')) return;
+
+            const correctExp = [];
+            correctAnsRaw.forEach(a => {
+                if (a) correctExp.push(...expandVariants(a.toLowerCase()));
+            });
+
+            let isCorrect = false;
+            let displayNum = qNum;
+            let rowClass = 'incorrect';
+            let statusText = 'Incorrect';
+            let correctDisplay = correctAnsRaw.join(', ');
+
+            if (qData.type === 'multiple_shared') {
+                const rangeEnd = qData.rangeEnd || parseInt(qNum);
+                const rangeCount = rangeEnd - parseInt(qNum) + 1;
+                const userArr = userAns.split(',').map(a=>a.trim()).filter(a=>a);
+                const correctSel = userArr.filter(a => correctExp.includes(a));
+                const wrongSel = userArr.filter(a => !correctExp.includes(a));
+                isCorrect = correctSel.length === correctExp.length && wrongSel.length === 0;
+                // Har bir to'g'ri javob = 1 ball, noto'g'ri javob ball kamaytirmaydi
+                const earned = correctSel.length;
+                total += rangeCount;
+                score += earned;
+                displayNum = `${qNum}-${rangeEnd}`;
+                rowClass = isCorrect ? 'correct' : earned > 0 ? 'partial' : 'incorrect';
+                statusText = isCorrect ? 'Correct' : earned > 0 ? `Partial (${earned}/${rangeCount})` : 'Incorrect';
+            } else if (qData.type === 'multiple') {
+                total++;
+                const userArr = userAns.split(',').map(a=>a.trim()).filter(a=>a);
+                isCorrect = correctExp.length === userArr.length &&
+                    correctExp.every(a => userArr.includes(a)) &&
+                    userArr.every(a => correctExp.includes(a));
+                if (isCorrect) score++;
+                rowClass = isCorrect ? 'correct' : 'incorrect';
+                statusText = isCorrect ? 'Correct' : 'Incorrect';
+            } else {
+                total++;
+                isCorrect = correctExp.includes(userAns);
+                if (isCorrect) score++;
+                rowClass = isCorrect ? 'correct' : 'incorrect';
+                statusText = isCorrect ? 'Correct' : 'Incorrect';
+            }
+
+            resultMap[qNum] = { isCorrect, correctAnsRaw, correctExp, userAns, qData };
+
+            resultsDetails.innerHTML += `
+                <div class="result-row ${rowClass}">
+                    <span class="q-num">${displayNum}</span>
+                    <span class="user-ans">${userAns || 'Not Answered'}</span>
+                    <span class="correct-ans">${correctDisplay}</span>
+                    <span class="status-badge">${statusText}</span>
+                </div>`;
+        });
+
+    // Endi joriy partni belgilaymiz (DOM da mavjud elementlar)
+    function markCurrentPartDOM() {
+        Object.entries(resultMap).forEach(([qNum, res]) => {
+            const { isCorrect, correctExp, correctAnsRaw, userAns, qData } = res;
+
+            if (qData.type === 'truefalse' || qData.type === 'yesno') {
+                document.querySelectorAll(`input[name="q${qNum}"]`).forEach(radio => {
+                    radio.disabled = true;
+                    const label = radio.closest('.tf-option');
+                    if (!label) return;
+                    const optVal = radio.value.toLowerCase();
+                    const isThisCorrect = correctExp.includes(optVal);
+                    const isThisSelected = radio.checked;
+
+                    // Avval inline stillarni tozalaymiz
+                    label.style.background = '';
+                    label.style.border = '';
+                    label.style.color = '';
+                    label.classList.remove('correct', 'incorrect');
+
+                    if (isThisCorrect) {
+                        // To'g'ri javob — doimo yashil
+                        label.classList.add('correct');
+                    } else if (isThisSelected) {
+                        // Noto'g'ri tanlangan — qizil
+                        label.classList.add('incorrect');
+                    }
+                });
+
+            } else if (qData.type === 'multiple_shared') {
+                document.querySelectorAll(`input.multiple-checkbox-shared[data-q-start="${qNum}"]`).forEach(cb => {
+                    cb.disabled = true;
+                    const label = cb.closest('.multiple-choice-option');
+                    if (!label) return;
+                    if (correctExp.includes(cb.value.toLowerCase())) {
+                        label.classList.add('correct');
+                    } else if (cb.checked) {
+                        label.classList.add('incorrect');
+                    }
+                });
+
+            } else if (qData.type === 'multiple') {
+                document.querySelectorAll(`input[name="q${qNum}"]`).forEach(cb => {
+                    cb.disabled = true;
+                    const label = cb.closest('.multiple-choice-option');
+                    if (!label) return;
+                    if (correctExp.includes(cb.value.toLowerCase())) {
+                        label.classList.add('correct');
+                    } else if (cb.checked) {
+                        label.classList.add('incorrect');
+                    }
+                });
+
+            } else if (qData.type === 'single_choice') {
+                document.querySelectorAll(`input[name="q${qNum}"]`).forEach(radio => {
+                    radio.disabled = true;
+                    const label = radio.closest('.multiple-choice-option');
+                    if (!label) return;
+                    label.classList.remove('correct', 'incorrect');
+                    if (correctExp.includes(radio.value.toLowerCase())) {
+                        label.classList.add('correct');
+                    } else if (radio.checked) {
+                        label.classList.add('incorrect');
+                    }
+                });
+
+            } else {
+                // text, gaps, heading, select, paragraph
+                const inputs = document.querySelectorAll(`[data-q="${qNum}"].answer-input`);
+                inputs.forEach(input => {
+                    input.disabled = true;
+                    if (isCorrect) {
+                        input.style.background = '#d4edda';
+                        input.style.borderColor = '#28a745';
+                        input.style.color = '#155724';
+                    } else {
+                        input.style.background = '#f8d7da';
+                        input.style.borderColor = '#dc3545';
+                        input.style.color = '#721c24';
+                        // To'g'ri javobni ko'rsatamiz (bir marta)
+                        const alreadyShown = input.parentNode.querySelector('.correct-answer-display');
+                        if (!alreadyShown) {
+                            const span = document.createElement('span');
+                            span.className = 'correct-answer-display';
+                            span.style.cssText = 'color:#155724;background:#d4edda;padding:2px 8px;border-radius:4px;margin-left:6px;font-size:13px;font-weight:600;display:inline-block;';
+                            span.textContent = `✓ ${correctAnsRaw.join(' / ')}`;
+                            input.parentNode.insertBefore(span, input.nextSibling);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    markCurrentPartDOM();
+
+    document.getElementById('results-score').textContent = `${score} / ${total}`;
+    document.getElementById('results-band').textContent = calculateBand(score, total);
+    document.getElementById('results-modal').classList.remove('hidden');
+
+    // Part o'zgartirish tugmasi bosilganda ham belgilaymiz
+    window._resultMap = resultMap;
+    window._markDOM = markCurrentPartDOM;
+
+    const checkBtn = document.querySelector('.footer__deliverButton___3FM07');
+    checkBtn.innerHTML = '✓ My Result';
+    checkBtn.style.cssText = 'background:#28a745;color:white;border-color:#28a745;';
+    checkBtn.onclick = () => document.getElementById('results-modal').classList.remove('hidden');
+}
+
+function highlightAnswerInPassage(qNum, paragraph) {
+    const passagePanel = document.querySelector('.reading-passage');
+    if (!passagePanel) return;
+    
+    const paragraphs = passagePanel.querySelectorAll('p');
+    paragraphs.forEach(p => {
+        const strong = p.querySelector('strong');
+        if (strong && strong.textContent.trim() === paragraph) {
+            // Wrap text in highlight
+            const textContent = Array.from(p.childNodes)
+                .filter(node => node.nodeType === Node.TEXT_NODE)
+                .map(node => node.textContent)
+                .join('');
+            
+            if (textContent.trim()) {
+                const highlightSpan = document.createElement('span');
+                highlightSpan.className = 'answer-highlight';
+                highlightSpan.innerHTML = textContent;
+                
+                const badge = document.createElement('span');
+                badge.className = 'answer-badge';
+                badge.textContent = qNum;
+                highlightSpan.appendChild(badge);
+                
+                // Replace text nodes with highlight
+                const textNodes = Array.from(p.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
+                if (textNodes.length > 0) {
+                    p.insertBefore(highlightSpan, textNodes[0]);
+                    textNodes.forEach(node => node.remove());
+                }
+            }
+        }
+    });
+}
+
+function calculateBand(score, total) {
+    const bands = {
+        40: [39, 9.0], 38: [37, 8.5], 36: [35, 8.0], 34: [33, 7.5],
+        32: [30, 7.0], 29: [27, 6.5], 26: [23, 6.0], 22: [18, 5.5],
+        17: [15, 5.0], 14: [13, 4.5], 12: [10, 4.0], 9: [6, 3.5], 5: [0, 3.0]
+    };
+    
+    for (let [key, [min, band]] of Object.entries(bands)) {
+        if (score >= min) return band;
+    }
+    return 2.5;
+}
+
+function startTimer() {
+    if (timerRunning) return;
+    timerRunning = true;
+    
+    timerInterval = setInterval(() => {
+        timeInSeconds--;
+        const mins = Math.floor(timeInSeconds / 60);
+        const secs = timeInSeconds % 60;
+        document.querySelector('.timer-display').textContent = 
+            `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+        
+        if (timeInSeconds <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerRunning = false;
+            alert("Time's up!");
+        }
+    }, 1000);
+    
+    document.getElementById('timer-toggle').innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+}
+
+function pauseTimer() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerRunning = false;
+        document.getElementById('timer-toggle').innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    }
+}
+
+document.getElementById('timer-toggle').addEventListener('click', () => {
+    if (timerRunning) {
+        pauseTimer();
+    } else {
+        startTimer();
+    }
+});
+
+document.getElementById('timer-reset').addEventListener('click', () => {
+    timeInSeconds = 3600;
+    document.querySelector('.timer-display').textContent = '60:00';
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerRunning = false;
+    }
+    startTimer();
+});
+
+document.getElementById('dark-toggle').addEventListener('click', () => {
+    const isDark = document.body.getAttribute('data-theme') === 'dark';
+    document.body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+});
+
+document.getElementById('prevBtn').addEventListener('click', () => {
+    const currentIndex = allQuestions.indexOf(currentQuestionNum);
+    if (currentIndex > 0) {
+        goToQuestion(allQuestions[currentIndex - 1]);
+    }
+});
+
+document.getElementById('nextBtn').addEventListener('click', () => {
+    const currentIndex = allQuestions.indexOf(currentQuestionNum);
+    if (currentIndex < allQuestions.length - 1) {
+        goToQuestion(allQuestions[currentIndex + 1]);
+    }
+});
+
+document.getElementById('closeModal').addEventListener('click', () => {
+    document.getElementById('results-modal').classList.add('hidden');
+});
+
+// ===== HIGHLIGHT & NOTE SYSTEM =====
+(function() {
+    const popup = document.getElementById('selection-popup');
+    const tooltip = document.getElementById('note-tooltip');
+    const btnHighlight = document.getElementById('btn-highlight');
+    const btnNote = document.getElementById('btn-note');
+    const btnRemove = document.getElementById('btn-remove');
+
+    let savedRange = null;
+    let clickedMark = null;
+
+    // Passage da selection bo'lganda popup chiqar
+    document.addEventListener('mouseup', (e) => {
+        // Remove tugmasi bosilgan bo'lsa o'tkazib yubor
+        if (e.target.closest('#selection-popup')) return;
+
+        const sel = window.getSelection();
+
+        // Mark ustiga bosilgan bo'lsa
+        const mark = e.target.closest('mark');
+        if (mark && mark.closest('#passage-panel')) {
+            clickedMark = mark;
+            savedRange = null;
+            btnHighlight.style.display = 'none';
+            btnNote.style.display = 'none';
+            btnRemove.style.display = 'flex';
+            showPopupAbove(mark.getBoundingClientRect());
+            return;
+        }
+
+        // Yangi selection
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+            const range = sel.getRangeAt(0);
+            const passagePanel = document.getElementById('passage-panel');
+            if (passagePanel && passagePanel.contains(range.commonAncestorContainer)) {
+                savedRange = range.cloneRange();
+                clickedMark = null;
+                btnHighlight.style.display = 'flex';
+                btnNote.style.display = 'flex';
+                btnRemove.style.display = 'none';
+                const rect = range.getBoundingClientRect();
+                showPopupAbove(rect);
+            } else {
+                hidePopup();
+            }
+        } else {
+            hidePopup();
+        }
+    });
+
+    // Popup tashqarisiga bossangiz yopilsin
+    document.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('#selection-popup')) {
+            hidePopup();
+        }
+    });
+
+    function showPopupAbove(rect) {
+        popup.style.display = 'flex';
+        // Avval ko'rinsin, so'ng o'lchamini olish uchun
+        requestAnimationFrame(() => {
+            const pw = popup.offsetWidth;
+            const ph = popup.offsetHeight;
+            // Markazda, text tepasida
+            let left = rect.left + rect.width / 2 - pw / 2;
+            let top = rect.top - ph - 10;
+            // Ekran chegarasi
+            if (left < 8) left = 8;
+            if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
+            if (top < 8) top = rect.bottom + 10;
+            popup.style.left = left + 'px';
+            popup.style.top = top + 'px';
+        });
+    }
+
+    function hidePopup() {
+        popup.style.display = 'none';
+        savedRange = null;
+        clickedMark = null;
+    }
+
+    // Highlight
+    btnHighlight.addEventListener('click', () => {
+        if (!savedRange) return;
+        applyMark(savedRange, 'hl-yellow', null);
+        window.getSelection().removeAllRanges();
+        hidePopup();
+    });
+
+    // Note
+    btnNote.addEventListener('click', () => {
+        if (!savedRange) return;
+        const noteText = prompt('Note yozing:');
+        if (noteText && noteText.trim()) {
+            applyMark(savedRange, 'hl-note', noteText.trim());
+        }
+        window.getSelection().removeAllRanges();
+        hidePopup();
+    });
+
+    // Remove
+    btnRemove.addEventListener('click', () => {
+        if (!clickedMark) return;
+        // mark ni olib tashlab ichidagi textni qoldirish
+        const parent = clickedMark.parentNode;
+        // Note badge ni olib tashla
+        const badge = clickedMark.querySelector('.note-badge');
+        if (badge) badge.remove();
+        while (clickedMark.firstChild) {
+            parent.insertBefore(clickedMark.firstChild, clickedMark);
+        }
+        parent.removeChild(clickedMark);
+        parent.normalize();
+        hidePopup();
+    });
+
+    function applyMark(range, cls, noteText) {
+        try {
+            const mark = document.createElement('mark');
+            mark.className = cls;
+            range.surroundContents(mark);
+
+            if (noteText) {
+                const badge = document.createElement('span');
+                badge.className = 'note-badge';
+                badge.textContent = '📝 ' + noteText;
+
+                badge.addEventListener('mouseenter', (e) => {
+                    tooltip.textContent = noteText;
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = (e.clientX + 10) + 'px';
+                    tooltip.style.top = (e.clientY - 44) + 'px';
+                });
+                badge.addEventListener('mousemove', (e) => {
+                    tooltip.style.left = (e.clientX + 10) + 'px';
+                    tooltip.style.top = (e.clientY - 44) + 'px';
+                });
+                badge.addEventListener('mouseleave', () => {
+                    tooltip.style.display = 'none';
+                });
+
+                // Badge ni mark ning ENG BOSHIGA qo'shamiz
+                mark.insertBefore(badge, mark.firstChild);
+            }
+        } catch(e) {
+            console.warn('Highlight error:', e);
+        }
+    }
+})();
+
+// loadTest module tomonidan chaqiriladi (DOMContentLoaded event orqali)
+</script>
+</body>
+</html>

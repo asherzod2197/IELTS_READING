@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IELTS Admin - Smart Parser</title>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getDatabase, ref, get, set, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+        // index.html dagi config bilan bir xil bo'lishi kerak!
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1uspg6kduSBAHXkdcEXtaiUpNCTmWNKM",
+            authDomain: "ieltsreading-31678.firebaseapp.com",
+            databaseURL: "https://ieltsreading-31678-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "ieltsreading-31678",
+            storageBucket: "ieltsreading-31678.firebasestorage.app",
+            messagingSenderId: "465133642389",
+            appId: "1:465133642389:web:1c5f82ccd339df3c22319c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Firebase helper funksiyalar — global qilib qo'yamiz
+        window.fbGetTests = async () => {
+            const snap = await get(ref(db, 'ielts_tests'));
+            return snap.exists() ? snap.val() : {};
+        };
+        window.fbSetTests = async (tests) => {
+            await set(ref(db, 'ielts_tests'), tests);
+        };
+        window.fbDeleteTest = async (testId) => {
+            await remove(ref(db, `ielts_tests/${testId}`));
+        };
+    </script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 { font-size: 24px; }
+        
+        .logout-btn {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 2px solid white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            height: calc(100vh - 80px);
+            background: white;
+        }
+
+        .left-panel, .right-panel {
+            overflow-y: auto;
+            padding: 30px;
+        }
+
+        .left-panel {
+            border-right: 2px solid #e0e0e0;
+            background: #fafafa;
+        }
+
+        .right-panel {
+            background: white;
+        }
+
+        .section-box {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .section-number {
+            background: #667eea;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 13px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            font-family: monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            resize: vertical;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+            width: 100%;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .help-text {
+            font-size: 11px;
+            color: #666;
+            margin-top: 5px;
+            line-height: 1.4;
+        }
+
+        .preview-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .preview-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-box .number {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .stat-box .label {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+
+        .empty-preview {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .test-card {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+
+        .test-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .test-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .test-card-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .test-card-meta {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .test-card-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .empty-tests {
+            text-align: center;
+            padding: 80px 20px;
+            color: #999;
+        }
+
+        .question-preview {
+            background: white;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            font-size: 13px;
+            border-left: 3px solid #667eea;
+        }
+
+        code {
+            background: #f8f9fa;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            color: #e83e8c;
+        }
+
+        .format-badge {
+            background: #28a745;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>🤖 IELTS Admin - Smart Parser <span class="format-badge">✨ FORMATTING</span></h1>
+            <p style="opacity: 0.9; font-size: 13px; margin-top: 5px;">Organized & Easy - Now with Bold/Italic support!</p>
+        </div>
+        <div style="display: flex; gap: 15px;">
+            <button class="logout-btn" onclick="toggleView()" id="view-toggle-btn" style="background: rgba(255,255,255,0.3);">📋 Manage</button>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="main-container" id="create-view">
+        <!-- LEFT: Input -->
+        <div class="left-panel">
+            <div class="alert alert-info">
+                <strong>💡 Instructions:</strong> Fill each section below, click Parse to preview, then Save!<br>
+                <strong>✨ NEW:</strong> Use <code>**text**</code> for <strong>bold</strong> and <code>*text*</code> for <em>italic</em>
+            </div>
+
+            <form id="test-form">
+                <!-- 1: Test Info -->
+                <div class="section-box">
+                    <div class="section-header">
+                        <div class="section-number">1</div>
+                        <div class="section-title">Test Information</div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Test Name</label>
+                            <input type="text" id="test-id" placeholder="Cambridge IELTS 15" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Part</label>
+                            <select id="part-number" required>
+                                <option value="">Select</option>
+                                <option value="1">Part 1</option>
+                                <option value="2">Part 2</option>
+                                <option value="3">Part 3</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Start Q#</label>
+                            <input type="number" id="q-start" placeholder="1" required>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2: Passage Title -->
+                <div class="section-box">
+                    <div class="section-header">
+                        <div class="section-number">2</div>
+                        <div class="section-title">Passage Title</div>
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="passage-title" placeholder="e.g., Learning from the Romans" required>
+                        <div class="help-text">The main title of the reading passage. Use <code>**text**</code> for bold</div>
+                    </div>
+                </div>
+
+                <!-- 3: Passage Text -->
+                <div class="section-box">
+                    <div class="section-header">
+                        <div class="section-number">3</div>
+                        <div class="section-title">Passage Text</div>
+                    </div>
+                    <div class="form-group">
+                        <label>Paragraph Labels</label>
+                        <select id="paragraph-style">
+                            <option value="letters">A, B, C, D... (Letters)</option>
+                            <option value="numbers">1, 2, 3, 4... (Numbers)</option>
+                            <option value="none">No labels</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Passage Text</label>
+                        <textarea id="passage-text" rows="12" placeholder="Paste passage here. Separate paragraphs with blank lines.
+
+Example:
+In a quest to make concrete more **durable** and sustainable...
+
+Concrete was the *Roman Empire's* construction material..." required></textarea>
+                        <div class="help-text">System will add labels (A, B, C...) automatically. Use <code>**text**</code> for <strong>bold</strong> and <code>*text*</code> for <em>italic</em></div>
+                    </div>
+                </div>
+
+                <!-- 4: Instructions -->
+                <div class="section-box">
+                    <div class="section-header">
+                        <div class="section-number">4</div>
+                        <div class="section-title">Question Instructions</div>
+                    </div>
+                    <div class="form-group">
+                        <textarea id="instructions-text" rows="10" placeholder="Har bir guruhni BO'SH QATOR bilan ajrating:
+
+Questions 1-6
+Reading Passage 1 has seven paragraphs, **A-G**.
+Which paragraph contains the following information?
+
+Questions 7-9
+Choose **TWO** letters, A-E.
+
+Questions 10-13
+Complete the summary below." required></textarea>
+                        <div class="help-text">⚠️ <strong>Muhim:</strong> Guruhlarni ajratish uchun ularning orasida <strong>BO'SH QATOR</strong> qoldiring! Use <code>**text**</code> for bold</div>
+                    </div>
+                </div>
+
+                <!-- 5: Questions & Answers -->
+                <div class="section-box">
+                    <div class="section-header">
+                        <div class="section-number">5</div>
+                        <div class="section-title">Questions & Answers</div>
+                    </div>
+                    <div class="form-group">
+                        <textarea id="questions-answers" rows="18" placeholder="Har bir guruhni BO'SH QATOR bilan ajrating:
+
+1 | an opinion on why the Romans **reduced**... | D
+2 | a list of the contents of both *Portland*... | B
+3 | an argument for finding substitutes... | F
+
+7-8 | Choose TWO | A, C
+
+10 | Complete: clays and ___ | limestone
+11 | Temperature was reduced by a ___ | third
+
+Yoki oddiy format:
+1: D
+2: B
+3: limestone" required></textarea>
+                        <div class="help-text">
+                            <strong>Qo'llab-quvvatlanadigan formatlar:</strong><br>
+                            1. <code>Q# | Question text | Answer</code><br>
+                            2. <code>Q#: Answer</code><br>
+                            <br>
+                            <strong>✨ Formatting:</strong> <code>**text**</code> = <strong>bold</strong>, <code>*text*</code> = <em>italic</em>, <code>center&lt;text&gt;</code> = centered<br>
+                            <br>
+                            <strong>📝 Complete Gaps:</strong><br>
+                            <code>7-13 | complete gaps | (<br>
+                            center&lt;**Guard rails**&gt;<br>
+                            Guard rails were introduced on British roads to improve 7_____ of pedestrians.<br>
+                            )<br>
+                            | safety, traffic, carriageway, mobile <strong style="color: red;">-end</strong></code><br>
+                            <br>
+                            ⚠️ <strong style="color: red;">MUHIM: Gaps oxirida <code>-end</code> yoki <code>.end</code> qo'shing!</strong><br>
+                            ⚠️ Gaps: <code>...(1)..., ...1..., ___(1)___, ___1___, 1_____, (1)_____, 1.....</code><br>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" onclick="parseAndPreview()">🔍 Parse & Preview</button>
+                
+                <div id="save-section" style="display: none;">
+                    <button type="submit" class="btn btn-success">💾 Save Test</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- RIGHT: Preview -->
+        <div class="right-panel">
+            <h2 style="margin-bottom: 20px; color: #333; font-size: 18px;">👁️ Live Preview</h2>
+            
+            <div id="preview-container">
+                <div class="empty-preview">
+                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                    <p>Fill the form and click<br>"Parse & Preview"</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MANAGE VIEW -->
+    <div id="manage-view" style="display: none; background: white; min-height: calc(100vh - 80px); padding: 40px;">
+        <div style="max-width: 1200px; margin: 0 auto;">
+            <h2 style="margin-bottom: 30px; color: #333; font-size: 24px;">📋 Your Saved Tests</h2>
+            <div id="tests-list"></div>
+        </div>
+    </div>
+
+    <script>
+        if (sessionStorage.getItem('admin_authenticated') !== 'true') {
+            window.location.href = 'index.html';
+        }
+
+        let parsedData = null;
+        let editMode = false;
+        let editTestId = null;
+        let editPartNum = null;
+
+        document.getElementById('part-number').addEventListener('change', (e) => {
+            const part = e.target.value;
+            const qStart = document.getElementById('q-start');
+            if (part === '1') qStart.value = 1;
+            if (part === '2') qStart.value = 14;
+            if (part === '3') qStart.value = 27;
+        });
+
+        // NEW: Format text with bold and italic
+        function formatText(text) {
+            if (!text) return text;
+            
+            // Replace center<text> with centered div
+            text = text.replace(/center<(.+?)>/g, '<div style="text-align:center; margin: 10px 0;">$1</div>');
+            
+            // Auto-wrap roman numerals (i, ii, iii, etc.) in ** if not already wrapped
+            text = text.replace(/(?<!\*)\b(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv)\b(?!\*)/gi, '**$1**');
+            
+            // Auto-bold common IELTS keywords (only if not already wrapped in **)
+            text = text.replace(/(?<!\*\*)\b(TRUE|FALSE|YES|NO|NOT GIVEN)\b(?!\*\*)/g, '**$1**');
+            text = text.replace(/(?<!\*\*)\b(Questions?)\s+(\d+(?:-\d+)?)\b(?!\*\*)/g, '**$1 $2**');
+            
+            // Replace **text** with <strong>text</strong>
+            text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            
+            // Replace *text* with <em>text</em> (but not already in <strong>)
+            text = text.replace(/(?<!<strong>.*)\*(.+?)\*(?!.*<\/strong>)/g, '<em>$1</em>');
+            
+            return text;
+        }
+
+        function parseAndPreview() {
+            const title = document.getElementById('passage-title').value.trim();
+            const passageText = document.getElementById('passage-text').value.trim();
+            const paragraphStyle = document.getElementById('paragraph-style').value;
+            const instructionsText = document.getElementById('instructions-text').value.trim();
+            const questionsAnswers = document.getElementById('questions-answers').value.trim();
+
+            if (!title || !passageText || !instructionsText || !questionsAnswers) {
+                alert('Please fill all sections!');
+                return;
+            }
+
+            try {
+                parsedData = parseAllContent(title, passageText, paragraphStyle, instructionsText, questionsAnswers);
+                console.log('Parsed Data:', parsedData);
+                console.log('Questions:', Object.keys(parsedData.questions));
+                renderPreview(parsedData);
+                document.getElementById('save-section').style.display = 'block';
+            } catch (error) {
+                alert('Error parsing: ' + error.message);
+                console.error(error);
+            }
+        }
+
+        function parseAllContent(title, passageText, paragraphStyle, instructionsText, questionsAnswers) {
+            // Format title
+            const formattedTitle = formatText(title);
+            
+            // Format passage
+            const paragraphs = passageText.split('\n\n').filter(p => p.trim());
+            let formattedPassage = '';
+            
+            paragraphs.forEach((p, i) => {
+                const trimmed = p.trim();
+                const formatted = formatText(trimmed);
+                
+                if (paragraphStyle === 'letters') {
+                    const label = String.fromCharCode(65 + i);
+                    formattedPassage += `<p><strong>${label}</strong> ${formatted}</p>\n`;
+                } else if (paragraphStyle === 'numbers') {
+                    const label = (i + 1).toString();
+                    formattedPassage += `<p><strong>${label}</strong> ${formatted}</p>\n`;
+                } else {
+                    formattedPassage += `<p>${formatted}</p>\n`;
+                }
+            });
+
+            // Parse instructions into groups - SPLIT BY DOUBLE LINE BREAK
+            const questionGroups = [];
+            const instrSections = instructionsText.split('\n\n').filter(s => s.trim());
+            
+            instrSections.forEach(section => {
+                const lines = section.split('\n').filter(l => l.trim());
+                const firstLine = lines[0];
+                const rangeMatch = firstLine.match(/Questions?\s+(\d+)(?:-(\d+)|(?:\s+and\s+(\d+)))?/i);
+                
+                if (rangeMatch) {
+                    const start = parseInt(rangeMatch[1]);
+                    const end = rangeMatch[2] ? parseInt(rangeMatch[2]) : (rangeMatch[3] ? parseInt(rangeMatch[3]) : start);
+                    
+                    // Format each instruction line
+                    const formattedLines = lines.map(line => formatText(line));
+                    
+                    questionGroups.push({
+                        start: start,
+                        end: end,
+                        instructions: formattedLines
+                    });
+                }
+            });
+
+            // Parse questions and answers
+            const allQuestions = {};
+            const lines = questionsAnswers.split('\n').filter(l => l.trim());
+            
+            let i = 0;
+            while (i < lines.length) {
+                const line = lines[i].trim();
+                
+                // Check if this line starts a multiline question with options, summary, or table
+                // Support [...] for separate questions, {...} for shared questions, and (...) for gaps
+                const multilineStart = line.match(/^(\d+(?:-\d+)?)\s*\|\s*(.+?)\s*[\[\{\(]$/);
+                if (multilineStart) {
+                    const qNums = multilineStart[1].trim();
+                    const qText = multilineStart[2].trim();
+                    const qTypeUpper = qText.toUpperCase();
+                    const isSharedOptions = line.endsWith('{'); // {...} means shared question
+                    const isGaps = line.endsWith('('); // (...) means gaps
+                    
+                    // Check if it's COMPLETE GAPS
+                    if (isGaps || qTypeUpper.includes('GAPS') || qTypeUpper.includes('GAP')) {
+                        console.log('GAPS detected:', qNums, qTypeUpper);
+                        
+                        // Collect content until ) with answers and -end/.end marker
+                        const contentLines = [];
+                        i++;
+                        while (i < lines.length) {
+                            const contentLine = lines[i].trim();
+                            
+                            // Check if line starts with ) 
+                            if (contentLine.startsWith(')')) {
+                                let answers = '';
+                                
+                                // Check if ) | answers on same line
+                                const sameLineMatch = contentLine.match(/^\)\s*\|\s*(.+)$/);
+                                if (sameLineMatch) {
+                                    answers = sameLineMatch[1].trim();
+                                } else if (contentLine === ')') {
+                                    // ) on its own line - check next line
+                                    i++;
+                                    if (i < lines.length) {
+                                        const nextLine = lines[i].trim();
+                                        // Must start with | to be answers
+                                        if (nextLine.startsWith('|')) {
+                                            answers = nextLine.substring(1).trim();
+                                        }
+                                    }
+                                }
+                                
+                                if (!answers) {
+                                    console.warn('Gaps ended without answers');
+                                    break;
+                                }
+                                
+                                // Remove -end or .end marker from answers if present
+                                answers = answers.replace(/\s*-end\s*$/i, '').replace(/\s*\.end\s*$/i, '').trim();
+                                
+                                console.log('Gaps ended, answers:', answers);
+                                
+                                // Parse range and answers
+                                const [start, end] = qNums.includes('-') ? 
+                                    qNums.split('-').map(n => parseInt(n)) : 
+                                    [parseInt(qNums), parseInt(qNums)];
+                                
+                                const answersList = answers.split(',').map(a => normalizeAnswer(a.trim()));
+                                
+                                // Complete gaps
+                                let gapsText = contentLines.join('\n').trim();
+                                
+                                // FIRST: Replace center<text> BEFORE formatText
+                                const centerMatches = [];
+                                gapsText = gapsText.replace(/center<(.+?)>/g, (match, content) => {
+                                    const idx = centerMatches.length;
+                                    centerMatches.push(content);
+                                    return `__CENTER_${idx}__`;
+                                });
+                                
+                                // SECOND: Apply bold/italic formatting
+                                gapsText = formatText(gapsText);
+                                
+                                // THIRD: Restore centered content with HTML
+                                centerMatches.forEach((content, idx) => {
+                                    const formattedContent = formatText(content);
+                                    gapsText = gapsText.replace(`__CENTER_${idx}__`, `<div style="text-align:center;">${formattedContent}</div>`);
+                                });
+                                
+                                // FOURTH: Replace all gap patterns with __N__
+                                gapsText = gapsText.replace(/\.{3}\s*\((\d+)\)\s*\.{3}/g, '__$1__');
+                                gapsText = gapsText.replace(/\.{3}\s*(\d+)\s*\.{3}/g, '__$1__');
+                                gapsText = gapsText.replace(/_{3,}\((\d+)\)_{3,}/g, '__$1__');
+                                gapsText = gapsText.replace(/_{3,}\s*(\d+)\s*_{3,}/g, '__$1__');
+                                gapsText = gapsText.replace(/\((\d+)\)\s*_{3,}/g, '__$1__');
+                                gapsText = gapsText.replace(/(\d+)\s*_{3,}/g, '__$1__');
+                                gapsText = gapsText.replace(/\((\d+)\)\s*\.{3,}/g, '__$1__');
+                                gapsText = gapsText.replace(/(\d+)\s*\.{3,}/g, '__$1__');
+                                
+                                for (let j = start; j <= end; j++) {
+                                    const idx = j - start;
+                                    const answer = answersList[idx] || answersList[0];
+                                    
+                                    if (j === start) {
+                                        allQuestions[j] = {
+                                            text: gapsText,
+                                            answer: answer,
+                                            type: 'gaps',
+                                            isFirst: true,
+                                            rangeEnd: end
+                                        };
+                                    } else {
+                                        allQuestions[j] = {
+                                            text: '',
+                                            answer: answer,
+                                            type: 'gaps',
+                                            isFirst: false,
+                                            rangeStart: start
+                                        };
+                                    }
+                                }
+                                
+                                i++; // Move past the answers line
+                                break; // Exit the while loop
+                            }
+                            
+                            // Check if a new question is starting (Q#| format)
+                            // This means gaps ended but user forgot to close with )
+                            const newQuestionMatch = contentLine.match(/^\d+\s*\|/);
+                            if (newQuestionMatch) {
+                                console.warn('Gaps ended without ) - new question detected');
+                                alert('⚠️ Warning: Complete gaps section not closed properly!\n\nGaps should end with:\n) | answers\n\nFound new question instead. Please add closing ) before next question.');
+                                i--; // Go back so main loop can process this question
+                                break;
+                            }
+                            
+                            contentLines.push(contentLine);
+                            i++;
+                        }
+                        
+                        continue; // Continue to next iteration of main loop
+                    }
+                    
+                    // Regular multiple choice with options
+                    // Collect options until we hit ] | answer or } | answer
+                    const optionLines = [];
+                    const closingChar = isSharedOptions ? '}' : ']';
+                    i++;
+                    while (i < lines.length) {
+                        const optLine = lines[i].trim();
+                        const closingPattern = new RegExp(`^\\${closingChar}\\s*\\|\\s*.+$`);
+                        if (optLine.match(closingPattern)) {
+                            // End of options, extract answer
+                            const answerMatch = optLine.match(new RegExp(`^\\${closingChar}\\s*\\|\\s*(.+)$`));
+                            const answers = answerMatch[1].trim();
+                            
+                            // Parse options
+                            const options = optionLines.map((optText, idx) => {
+                                const labelMatch = optText.match(/^([A-E])\s+(.+)$/);
+                                if (labelMatch) {
+                                    return {
+                                        value: labelMatch[1],
+                                        label: labelMatch[1] + ' ' + formatText(labelMatch[2])
+                                    };
+                                } else {
+                                    const letter = String.fromCharCode(65 + idx);
+                                    return {
+                                        value: letter,
+                                        label: formatText(optText)
+                                    };
+                                }
+                            });
+                            
+                            // Create questions
+                            const formattedQText = formatText(qText);
+                            const qRange = parseQuestionRange(qNums);
+                            const answer = normalizeAnswer(answers);
+                            
+                            if (qRange.includes('-')) {
+                                const [start, end] = qRange.split('-').map(n => parseInt(n));
+                                const answersList = answer.includes(',') ? answer.split(',').map(a => normalizeAnswer(a.trim())) : [answer];
+                                
+                                if (isSharedOptions) {
+                                    // Shared question/options - create ONE question for the range
+                                    // User must select multiple answers from same options
+                                    allQuestions[start] = {
+                                        text: formattedQText,
+                                        answer: answersList, // Array of correct answers
+                                        type: 'multiple_shared',
+                                        options: options,
+                                        isFirst: true,
+                                        rangeEnd: end
+                                    };
+                                    
+                                    // Mark other questions in range
+                                    for (let j = start + 1; j <= end; j++) {
+                                        allQuestions[j] = {
+                                            text: '',
+                                            answer: '',
+                                            type: 'multiple_shared',
+                                            isFirst: false,
+                                            rangeStart: start
+                                        };
+                                    }
+                                } else {
+                                    // [...] range = multiple_shared, faqat maxSelections = end - start + 1
+                                    const answersList = answer.split(',').map(a => normalizeAnswer(a.trim()));
+                                    
+                                    allQuestions[start] = {
+                                        text: formattedQText,
+                                        answer: answersList,
+                                        type: 'multiple_shared',
+                                        options: options,
+                                        isFirst: true,
+                                        rangeEnd: end
+                                    };
+                                    for (let j = start + 1; j <= end; j++) {
+                                        allQuestions[j] = {
+                                            text: '',
+                                            answer: '',
+                                            type: 'multiple_shared',
+                                            isFirst: false,
+                                            rangeStart: start
+                                        };
+                                    }
+                                }
+                            } else {
+                                // Single question
+                                if (isSharedOptions) {
+                                    // {...} with single question = single choice (radio buttons)
+                                    allQuestions[qRange] = {
+                                        text: formattedQText,
+                                        answer: answer,
+                                        type: 'single_choice',
+                                        options: options
+                                    };
+                                } else {
+                                    // [...] with single question
+                                    const isSingleAnswer = !answer.includes(',');
+                                    allQuestions[qRange] = {
+                                        text: formattedQText,
+                                        answer: answer,
+                                        type: isSingleAnswer ? 'single_choice' : 'multiple',
+                                        options: options
+                                    };
+                                }
+                            }
+                            
+                            i++;
+                            break;
+                        } else {
+                            optionLines.push(optLine);
+                            i++;
+                        }
+                    }
+                    continue;
+                }
+                
+                // Regular Q# | Text | Answer format
+                const pipeMatch = line.match(/^(\d+)\s*\|\s*(.+?)\s*\|\s*(.+)$/);
+                if (pipeMatch) {
+                    const qNum = pipeMatch[1].trim();
+                    const qText = formatText(pipeMatch[2].trim());
+                    const answer = normalizeAnswer(pipeMatch[3].trim());
+                    const type = detectType(answer);
+                    
+                    // Don't overwrite if already exists (e.g. from summary)
+                    if (!allQuestions[qNum]) {
+                        allQuestions[qNum] = {
+                            text: qText,
+                            answer: answer,
+                            type: type
+                        };
+                    }
+                    i++;
+                    continue;
+                }
+                
+                // Simple Q#: Answer format
+                const colonMatch = line.match(/^(\d+)\s*:\s*(.+)$/);
+                if (colonMatch) {
+                    const qNum = colonMatch[1].trim();
+                    const answer = normalizeAnswer(colonMatch[2].trim());
+                    const type = detectType(answer);
+                    
+                    allQuestions[qNum] = {
+                        text: `Question ${qNum}`,
+                        answer: answer,
+                        type: type
+                    };
+                    i++;
+                    continue;
+                }
+                
+                i++;
+            }
+
+            return {
+                title: formattedTitle,
+                passage: formattedPassage,
+                paragraphCount: paragraphs.length,
+                questionGroups: questionGroups,
+                questions: allQuestions
+            };
+        }
+
+        function detectType(answer) {
+            // Normalize answer for detection
+            const normalized = normalizeAnswer(answer);
+            
+            let type = 'text'; // default
+            
+            if (normalized.match(/^[A-Z]$/)) type = 'paragraph';
+            else if (['TRUE', 'FALSE', 'NOT GIVEN'].includes(normalized)) type = 'truefalse';
+            else if (['YES', 'NO'].includes(normalized)) type = 'yesno';
+            else if (answer.includes(',')) type = 'multiple';
+            else if (normalized.match(/^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i)) type = 'heading';
+            
+            console.log(`detectType("${answer}") → normalized: "${normalized}" → type: ${type}`);
+            return type;
+        }
+
+        function normalizeAnswer(answer) {
+            // Trim first
+            const trimmed = answer.trim();
+            const upper = trimmed.toUpperCase();
+            
+            // ONLY NOT GIVEN shortcuts allowed (since NG can't be confused with paragraph labels)
+            if (upper === 'NG' || upper === 'NOT G.' || upper === 'NOT G' || upper === 'NOT GIVEN') return 'NOT GIVEN';
+            
+            // NO OTHER SHORTCUTS - user must write TRUE, FALSE, YES, NO in full
+            // This prevents confusion with paragraph labels (F, G, H, etc.)
+            
+            // Return original (preserve case and content)
+            return trimmed;
+        }
+
+        function parseQuestionRange(rangeStr) {
+            // Clean the string: remove spaces
+            const cleaned = rangeStr.replace(/\s/g, '');
+            
+            // Check for hyphen format: 10-11
+            if (cleaned.includes('-')) {
+                return cleaned;
+            }
+            
+            // Check for comma format: 10,11 → convert to 10-11
+            if (cleaned.includes(',')) {
+                const nums = cleaned.split(',').map(n => parseInt(n)).filter(n => !isNaN(n));
+                if (nums.length === 2) {
+                    return `${nums[0]}-${nums[1]}`;
+                }
+            }
+            
+            // Single number
+            return cleaned;
+        }
+
+        function renderPreview(data) {
+            const container = document.getElementById('preview-container');
+            
+            const totalQuestions = Object.keys(data.questions).length;
+            
+            let html = `
+                <div class="stats">
+                    <div class="stat-box">
+                        <div class="number">${data.paragraphCount}</div>
+                        <div class="label">Paragraphs</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="number">${data.questionGroups.length}</div>
+                        <div class="label">Q Groups</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="number">${totalQuestions}</div>
+                        <div class="label">Questions</div>
+                    </div>
+                </div>
+            `;
+            
+            html += '<div class="preview-section">';
+            html += `<h3>📄 ${data.title}</h3>`;
+            html += `<div style="background: white; padding: 15px; border-radius: 6px; max-height: 200px; overflow-y: auto; font-size: 13px;">${data.passage.substring(0, 400)}...</div>`;
+            html += '</div>';
+            
+            html += '<div class="preview-section">';
+            html += '<h3>❓ Questions Preview</h3>';
+            Object.entries(data.questions).sort((a, b) => parseInt(a[0]) - parseInt(b[0])).forEach(([qNum, qData]) => {
+                // For multiple choice, show only first answer if array
+                let displayAnswer = qData.answer;
+                if (Array.isArray(qData.answer) && qData.type === 'multiple') {
+                    displayAnswer = qData.answer[0]; // Show only first answer for each question
+                } else if (Array.isArray(qData.answer)) {
+                    displayAnswer = qData.answer.join(', ');
+                }
+                
+                html += `<div class="question-preview">`;
+                html += `<strong>${qNum}:</strong> ${qData.text.substring(0, 50)}... → <span style="color: #28a745; font-weight: 600;">${displayAnswer}</span>`;
+                if (qData.options) {
+                    html += ` <span style="color: #667eea; font-size: 11px;">(${qData.options.length} options)</span>`;
+                }
+                html += `</div>`;
+            });
+            html += '</div>';
+            
+            container.innerHTML = html;
+        }
+
+        document.getElementById('test-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const testId = document.getElementById('test-id').value.trim();
+            const partNum = document.getElementById('part-number').value;
+            const qStart = parseInt(document.getElementById('q-start').value);
+
+            console.log('Saving...', { testId, partNum, editMode });
+
+            if (!parsedData) {
+                alert('Please parse first!');
+                return;
+            }
+
+            let tests = await window.fbGetTests();
+            
+            // Check for duplicate test name (only in create mode AND test doesn't exist yet)
+            if (!editMode && tests[testId] && tests[testId].passages[partNum]) {
+                alert(`❌ Test name "${testId}" Part ${partNum} already exists!\n\nPlease edit the existing test or choose a different name.`);
+                return;
+            }
+
+            if (!tests[testId]) {
+                tests[testId] = { id: testId, passages: {} };
+            }
+
+            const allQNums = Object.keys(parsedData.questions).map(q => parseInt(q.split('-')[0]));
+            const qEnd = Math.max(...allQNums, ...parsedData.questionGroups.map(g => g.end));
+
+            console.log('All questions before save:', Object.keys(parsedData.questions));
+            console.log('Question groups:', parsedData.questionGroups);
+
+            tests[testId].passages[partNum] = {
+                title: parsedData.title,
+                text: parsedData.passage,
+                questions: parsedData.questions,
+                questionGroups: parsedData.questionGroups.map(g => ({
+                    ...g,
+                    questions: Object.fromEntries(
+                        Object.entries(parsedData.questions).filter(([qNum]) => {
+                            const num = parseInt(qNum.split('-')[0]);
+                            return num >= g.start && num <= g.end;
+                        })
+                    )
+                })),
+                paragraphStyle: document.getElementById('paragraph-style').value,
+                questionRange: { start: qStart, end: qEnd }
+            };
+
+            console.log('Saved passage:', tests[testId].passages[partNum]);
+
+            await window.fbSetTests(tests);
+            
+            const action = editMode ? 'updated' : 'saved';
+            alert(`✅ Test ${action}!\n\n${Object.keys(parsedData.questions).length} questions added.`);
+            
+            // Reset
+            document.getElementById('test-form').reset();
+            document.getElementById('test-id').disabled = false;
+            parsedData = null;
+            editMode = false;
+            editTestId = null;
+            editPartNum = null;
+            document.getElementById('preview-container').innerHTML = '<div class="empty-preview"><div style="font-size: 48px; margin-bottom: 15px;">✅</div><p>Saved!</p></div>';
+            document.getElementById('save-section').style.display = 'none';
+        });
+
+        function toggleView() {
+            console.log('toggleView called');
+            const createView = document.getElementById('create-view');
+            const manageView = document.getElementById('manage-view');
+            const toggleBtn = document.getElementById('view-toggle-btn');
+            
+            if (createView.style.display === 'none') {
+                createView.style.display = 'grid';
+                manageView.style.display = 'none';
+                toggleBtn.textContent = '📋 Manage';
+            } else {
+                createView.style.display = 'none';
+                manageView.style.display = 'block';
+                toggleBtn.textContent = '➕ Create';
+                loadTestsList();
+            }
+        }
+
+        async function loadTestsList() {
+            const tests = await window.fbGetTests();
+            const container = document.getElementById('tests-list');
+            
+            if (Object.keys(tests).length === 0) {
+                container.innerHTML = '<div class="empty-tests"><div style="font-size: 64px; margin-bottom: 20px;">📄</div><h3 style="color: #666;">No tests yet</h3><p>Create your first test!</p></div>';
+                return;
+            }
+            
+            let html = '';
+            Object.values(tests).forEach(test => {
+                const parts = Object.keys(test.passages).sort();
+                const totalQ = parts.reduce((sum, p) => sum + Object.keys(test.passages[p].questions).length, 0);
+                const missingParts = [];
+                
+                for (let i = 1; i <= 3; i++) {
+                    if (!parts.includes(String(i))) {
+                        missingParts.push(i);
+                    }
+                }
+                
+                html += `
+                    <div class="test-card">
+                        <div class="test-card-header">
+                            <div class="test-card-title">📄 ${test.id}</div>
+                            <div style="display: flex; gap: 8px;">
+                                ${parts.map(p => `<span style="background: #28a745; color: white; padding: 4px 12px; border-radius: 12px; font-size: 12px;">Part ${p}</span>`).join('')}
+                                ${missingParts.map(p => `<span style="background: #ddd; color: #666; padding: 4px 12px; border-radius: 12px; font-size: 12px;">Part ${p}</span>`).join('')}
+                            </div>
+                        </div>
+                        <div class="test-card-meta">
+                            <div><strong>Questions:</strong> ${totalQ}</div>
+                            <div><strong>Passages:</strong> ${parts.length}/3</div>
+                        </div>
+                        <div class="test-card-actions">
+                            ${parts.map(p => `<button class="btn btn-primary btn-small" onclick="editTest('${test.id}', '${p}')">✏️ Edit Part ${p}</button>`).join('')}
+                            ${missingParts.length > 0 ? `<button class="btn btn-success btn-small" onclick="addPart('${test.id}', ${missingParts[0]})">➕ Add Part ${missingParts[0]}</button>` : ''}
+                            <button class="btn btn-primary btn-small" onclick="renameTest('${test.id}')">📝 Edit Name</button>
+                            <button class="btn btn-small" style="background:#10b981;color:white;" onclick="shareTest('${test.id}')">🔗 Butun test</button>
+                            ${parts.map(p => `<button class="btn btn-small" style="background:#0ea5e9;color:white;" onclick="sharePart('${test.id}', '${p}')">🔗 Part ${p} link</button>`).join('')}
+                            <button class="btn btn-danger btn-small" onclick="deleteTest('${test.id}')">🗑️ Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        async function editTest(testId, partNum) {
+            const tests = await window.fbGetTests();
+            const test = tests[testId];
+            const passage = test.passages[partNum];
+            
+            if (!passage) {
+                alert('Passage not found!');
+                return;
+            }
+            
+            toggleView();
+            
+            editMode = true;
+            editTestId = testId;
+            editPartNum = partNum;
+            
+            document.getElementById('test-id').value = testId;
+            document.getElementById('test-id').disabled = true;
+            document.getElementById('part-number').value = partNum;
+            document.getElementById('q-start').value = passage.questionRange.start;
+            document.getElementById('passage-title').value = passage.title.replace(/<\/?strong>/g, '**').replace(/<\/?em>/g, '*');
+            document.getElementById('paragraph-style').value = passage.paragraphStyle || 'letters';
+            
+            // Extract plain passage text (remove HTML tags but keep formatting markers)
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = passage.text;
+            const paragraphs = Array.from(tempDiv.querySelectorAll('p')).map(p => {
+                let html = p.innerHTML;
+                // Convert HTML back to markdown
+                html = html.replace(/<strong>(.*?)<\/strong>/g, '**$1**');
+                html = html.replace(/<em>(.*?)<\/em>/g, '*$1*');
+                // Remove the label (A, B, C... or 1, 2, 3...)
+                const text = html.replace(/^<strong>[A-Z0-9]+<\/strong>\s+/, '').replace(/^\*\*[A-Z0-9]+\*\*\s+/, '');
+                return text;
+            }).join('\n\n');
+            document.getElementById('passage-text').value = paragraphs;
+            
+            // Reconstruct instructions with formatting
+            let instructions = '';
+            if (passage.questionGroups) {
+                passage.questionGroups.forEach((g, idx) => {
+                    const formattedInstructions = g.instructions.map(line => {
+                        let converted = line;
+                        // Convert HTML back to markdown
+                        converted = converted.replace(/<div style="text-align:center; margin: 10px 0;">(.+?)<\/div>/g, 'center<$1>');
+                        converted = converted.replace(/<strong>(.*?)<\/strong>/g, '**$1**');
+                        converted = converted.replace(/<em>(.*?)<\/em>/g, '*$1*');
+                        return converted;
+                    });
+                    instructions += formattedInstructions.join('\n');
+                    if (idx < passage.questionGroups.length - 1) {
+                        instructions += '\n\n';
+                    }
+                });
+            }
+            document.getElementById('instructions-text').value = instructions;
+            
+            // Reconstruct questions and answers with formatting and options
+            let qa = '';
+            
+            if (passage.questionGroups && passage.questionGroups.length > 0) {
+                // Collect all question numbers and which group they belong to
+                const questionToGroup = new Map();
+                passage.questionGroups.forEach((group, groupIdx) => {
+                    for (let i = group.start; i <= group.end; i++) {
+                        questionToGroup.set(i.toString(), groupIdx);
+                    }
+                });
+                
+                // Get all question numbers sorted
+                const allQNums = Object.keys(passage.questions).sort((a, b) => parseInt(a) - parseInt(b));
+                
+                const processedSummaries = new Set();
+                let currentGroupIdx = -1;
+                
+                allQNums.forEach(qNum => {
+                    const qData = passage.questions[qNum];
+                    const groupIdx = questionToGroup.get(qNum);
+                    
+                    // If entering a new group, add spacing
+                    if (groupIdx !== undefined && groupIdx !== currentGroupIdx) {
+                        if (qa && !qa.endsWith('\n\n')) {
+                            qa += '\n';
+                        }
+                        currentGroupIdx = groupIdx;
+                    }
+                    
+                    const answer = Array.isArray(qData.answer) ? qData.answer.join(', ') : qData.answer;
+                    const text = qData.text.replace(/<strong>(.*?)<\/strong>/g, '**$1**').replace(/<em>(.*?)<\/em>/g, '*$1*');
+                    
+                    // Skip if already processed (e.g., part of summary range)
+                    if (processedSummaries.has(qNum)) {
+                        return;
+                    }
+                    
+                    // Check if gaps - reconstruct range format
+                    if (qData.type === 'gaps' && qData.isFirst) {
+                        const start = parseInt(qNum);
+                        const end = qData.rangeEnd || start;
+                        
+                        // Collect all answers for this range
+                        const allAnswers = [];
+                        for (let i = start; i <= end; i++) {
+                            const q = passage.questions[i];
+                            if (q) allAnswers.push(q.answer);
+                        }
+                        
+                        // Convert __27__ back to ...(27)...
+                        let gapsText = text.replace(/__(\d+)__/g, '...($1)...');
+                        // Remove center divs back to center<text>
+                        gapsText = gapsText.replace(/<div style="text-align:center;">(.+?)<\/div>/g, 'center<$1>');
+                        qa += `${start}-${end} | complete gaps | (\n${gapsText}\n) | ${allAnswers.join(', ')}\n`;
+                        
+                        // Mark this range as processed
+                        for (let i = start; i <= end; i++) {
+                            processedSummaries.add(i.toString());
+                        }
+                    }
+                    // Check if table
+                    else if (qData.type === 'table' && qData.tableHtml) {
+                        qa += `${qNum} | table [\n${qData.tableHtml}\n] | ${answer}\n`;
+                    }
+                    // Check if question has options (multiple/single choice)
+                    else if (qData.options && qData.options.length > 0) {
+                        const optionsText = qData.options.map(opt => {
+                            const labelText = opt.label.replace(/^[A-E]\s+/, '');
+                            return labelText;
+                        }).join('\n');
+                        
+                        // Use {} for single_choice, [] for multiple
+                        const bracket = qData.type === 'single_choice' ? '{' : '[';
+                        const closeBracket = qData.type === 'single_choice' ? '}' : ']';
+                        qa += `${qNum} | ${text} | ${bracket}\n${optionsText}\n${closeBracket} | ${answer}\n`;
+                    }
+                    // Regular questions
+                    else {
+                        if (qData.text && qData.text !== `Question ${qNum}`) {
+                            qa += `${qNum} | ${text} | ${answer}\n`;
+                        } else {
+                            qa += `${qNum}: ${answer}\n`;
+                        }
+                    }
+                });
+            } else {
+                Object.entries(passage.questions).forEach(([qNum, qData]) => {
+                    const answer = Array.isArray(qData.answer) ? qData.answer.join(', ') : qData.answer;
+                    const text = qData.text.replace(/<strong>(.*?)<\/strong>/g, '**$1**').replace(/<em>(.*?)<\/em>/g, '*$1*');
+                    
+                    // Check if question has options (multiple/single choice)
+                    if (qData.options && qData.options.length > 0) {
+                        const optionsText = qData.options.map(opt => {
+                            // Remove letter prefix from label to get original text
+                            const labelText = opt.label.replace(/^[A-E]\s+/, '');
+                            return labelText;
+                        }).join('\n');
+                        
+                        // Use {} for single_choice, [] for multiple
+                        const bracket = qData.type === 'single_choice' ? '{' : '[';
+                        const closeBracket = qData.type === 'single_choice' ? '}' : ']';
+                        qa += `${qNum} | ${text} | ${bracket}\n${optionsText}\n${closeBracket} | ${answer}\n`;
+                    } else if (qData.text && qData.text !== `Question ${qNum}`) {
+                        qa += `${qNum} | ${text} | ${answer}\n`;
+                    } else {
+                        qa += `${qNum}: ${answer}\n`;
+                    }
+                });
+            }
+            document.getElementById('questions-answers').value = qa.trim();
+            
+            alert(`✏️ Editing: ${testId} - Part ${partNum}\n\nModify the content and click "Parse & Preview" when ready.`);
+        }
+
+        function addPart(testId, partNum) {
+            toggleView();
+            
+            editMode = true;
+            editTestId = testId;
+            editPartNum = partNum;
+            
+            document.getElementById('test-id').value = testId;
+            document.getElementById('test-id').disabled = true;
+            document.getElementById('part-number').value = String(partNum);
+            
+            const qStart = document.getElementById('q-start');
+            if (partNum === 1) qStart.value = 1;
+            if (partNum === 2) qStart.value = 14;
+            if (partNum === 3) qStart.value = 27;
+            
+            alert(`➕ Adding Part ${partNum} to "${testId}"\n\nFill in the passage and questions below.`);
+        }
+
+        async function renameTest(oldTestId) {
+            const newTestId = prompt(`Enter new name for "${oldTestId}":`, oldTestId);
+            
+            if (!newTestId || newTestId.trim() === '') return;
+            const trimmedNewId = newTestId.trim();
+            if (trimmedNewId === oldTestId) return;
+            
+            const tests = await window.fbGetTests();
+            
+            if (tests[trimmedNewId]) {
+                alert(`❌ Test name "${trimmedNewId}" already exists!\n\nPlease choose a different name.`);
+                return;
+            }
+            
+            tests[trimmedNewId] = { ...tests[oldTestId], id: trimmedNewId };
+            delete tests[oldTestId];
+            
+            await window.fbSetTests(tests);
+            loadTestsList();
+            alert(`✅ Test renamed!\n\n"${oldTestId}" → "${trimmedNewId}"`);
+        }
+
+        async function shareTest(testId) {
+            const baseUrl = window.location.href.replace('admin.html', 'select_test.html');
+            const shareUrl = `${baseUrl}?test=${encodeURIComponent(testId)}`;
+            
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                alert(`✅ Link copied!\n\n${shareUrl}`);
+            } catch {
+                prompt('Linkni nusxa oling:', shareUrl);
+            }
+        }
+
+        async function sharePart(testId, partNum) {
+            const baseUrl = window.location.href.replace('admin.html', 'test.html');
+            const shareUrl = `${baseUrl}?test=${encodeURIComponent(testId)}&part=${partNum}`;
+            
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                alert(`✅ Part ${partNum} link copied!\n\n${shareUrl}`);
+            } catch {
+                prompt('Linkni nusxa oling:', shareUrl);
+            }
+        }
+
+        async function deleteTest(testId) {
+            if (!confirm(`Delete "${testId}"?`)) return;
+            await window.fbDeleteTest(testId);
+            loadTestsList();
+            alert('✅ Deleted!');
+        }
+
+        function logout() {
+            console.log('logout called');
+            sessionStorage.removeItem('admin_authenticated');
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

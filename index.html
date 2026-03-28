@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IELTS Reading Practice</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+            max-width: 450px;
+            width: 100%;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .header h1 { font-size: 32px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; font-size: 16px; }
+
+        .content { padding: 40px 30px; }
+
+        .role-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .role-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 25px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .role-card:hover {
+            border-color: #667eea;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2);
+        }
+
+        .role-card.selected {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .role-card .icon { font-size: 48px; margin-bottom: 10px; }
+        .role-card h3 { color: #333; font-size: 18px; margin-bottom: 5px; }
+        .role-card p { color: #666; font-size: 13px; }
+
+        .form-group { margin-bottom: 20px; display: none; }
+        .form-group.active { display: block; }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: none;
+        }
+
+        .btn.active { display: block; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 14px;
+        }
+
+        .error.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="header">
+            <h1>🎓 IELTS Reading</h1>
+            <p>Practice & Admin Portal</p>
+        </div>
+
+        <div class="content">
+            <div class="role-selector">
+                <div class="role-card" id="student-card">
+                    <div class="icon">🎓</div>
+                    <h3>Student</h3>
+                    <p>Practice tests</p>
+                </div>
+                <div class="role-card" id="admin-card">
+                    <div class="icon">🔧</div>
+                    <h3>Admin</h3>
+                    <p>Manage tests</p>
+                </div>
+            </div>
+
+            <div class="error" id="error-message"></div>
+
+            <div class="form-group" id="login-field">
+                <label for="admin-login">Admin Login</label>
+                <input type="text" id="admin-login" placeholder="Login kiriting">
+            </div>
+
+            <div class="form-group" id="password-field">
+                <label for="admin-password">Admin Password</label>
+                <input type="password" id="admin-password" placeholder="Parol kiriting">
+            </div>
+
+            <button class="btn btn-primary" id="submit-btn">Continue</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1uspg6kduSBAHXkdcEXtaiUpNCTmWNKM",
+            authDomain: "ieltsreading-31678.firebaseapp.com",
+            databaseURL: "https://ieltsreading-31678-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "ieltsreading-31678",
+            storageBucket: "ieltsreading-31678.firebasestorage.app",
+            messagingSenderId: "465133642389",
+            appId: "1:465133642389:web:1c5f82ccd339df3c22319c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        let selectedRole = null;
+
+        document.getElementById('student-card').addEventListener('click', function() {
+            selectedRole = 'student';
+            document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+            this.classList.add('selected');
+            document.getElementById('login-field').classList.remove('active');
+            document.getElementById('password-field').classList.remove('active');
+            document.getElementById('submit-btn').classList.add('active');
+            document.getElementById('submit-btn').textContent = 'Start Practice';
+            document.getElementById('error-message').classList.remove('active');
+        });
+
+        document.getElementById('admin-card').addEventListener('click', function() {
+            selectedRole = 'admin';
+            document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+            this.classList.add('selected');
+            document.getElementById('login-field').classList.add('active');
+            document.getElementById('password-field').classList.add('active');
+            document.getElementById('submit-btn').classList.add('active');
+            document.getElementById('submit-btn').textContent = 'Login as Admin';
+            document.getElementById('error-message').classList.remove('active');
+        });
+
+        document.getElementById('submit-btn').addEventListener('click', async function() {
+            if (!selectedRole) {
+                showError('Iltimos, rol tanlang!');
+                return;
+            }
+
+            if (selectedRole === 'student') {
+                window.location.href = 'select_test.html';
+                return;
+            }
+
+            const login = document.getElementById('admin-login').value.trim();
+            const password = document.getElementById('admin-password').value;
+
+            if (!login || !password) {
+                showError('Login va parolni kiriting!');
+                return;
+            }
+
+            const btn = document.getElementById('submit-btn');
+            btn.textContent = 'Tekshirilmoqda...';
+            btn.disabled = true;
+
+            try {
+                const snap = await get(ref(db, 'ielts_config'));
+                const config = snap.val();
+
+                if (config && login === config.admin_login && password === config.admin_password) {
+                    sessionStorage.setItem('admin_authenticated', 'true');
+                    window.location.href = 'admin.html';
+                } else {
+                    showError("Login yoki parol noto'g'ri!");
+                    document.getElementById('admin-password').value = '';
+                    document.getElementById('admin-login').focus();
+                    btn.textContent = 'Login as Admin';
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                showError('Ulanish xatosi. Qayta urining.');
+                btn.textContent = 'Login as Admin';
+                btn.disabled = false;
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && selectedRole === 'admin') {
+                document.getElementById('submit-btn').click();
+            }
+        });
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+        }
+    </script>
+</body>
+</html>
